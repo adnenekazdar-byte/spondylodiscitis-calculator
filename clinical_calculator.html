@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Spondylodiscitis — TB vs Pyogenic Probability</title>
+<style>
+  :root{--tb:#dc2626;--pyo:#0891b2;--ink:#1e293b;--muted:#64748b;--line:#e2e8f0;--bg:#f8fafc}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Segoe UI',system-ui,Arial,sans-serif;background:var(--bg);color:var(--ink);
+       line-height:1.5;padding:24px;display:flex;justify-content:center}
+  .wrap{width:100%;max-width:640px}
+  h1{font-size:20px;font-weight:700;margin-bottom:2px}
+  .sub{font-size:12px;color:var(--muted);margin-bottom:18px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:22px 24px;
+        box-shadow:0 1px 6px rgba(0,0,0,.04);margin-bottom:16px}
+  label{display:block;font-size:13px;font-weight:600;margin:14px 0 5px}
+  select,input{width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:8px;
+               font-size:14px;background:#fff;color:var(--ink)}
+  .opt{font-size:11px;color:var(--muted);font-weight:400}
+  .res{margin-top:6px}
+  .bar{height:26px;border-radius:13px;background:linear-gradient(90deg,var(--pyo),#f1f5f9 50%,var(--tb));
+       position:relative;margin:10px 0 4px}
+  .needle{position:absolute;top:-5px;width:3px;height:36px;background:#0f172a;border-radius:2px;transition:left .2s}
+  .prob{font-size:30px;font-weight:800;margin-top:8px}
+  .lean{font-size:13px;font-weight:600;margin-top:2px}
+  .row{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:2px}
+  .combined{border-left:4px solid #7c3aed;padding-left:14px;margin-top:16px;display:none}
+  .combined.show{display:block}
+  .small{font-size:12px;color:var(--muted)}
+  .disc{background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:12px 15px;
+        font-size:12px;color:#9a3412;margin-top:8px}
+  .foot{font-size:11px;color:var(--muted);text-align:center;margin-top:8px}
+</style></head>
+<body><div class="wrap">
+  <h1>Spondylodiscitis: Tuberculous vs Pyogenic</h1>
+  <div class="sub">Clinical–morphological probability model (Firth penalised logistic, late fusion) ·
+     0 = Pyogenic, 1 = Tuberculosis</div>
+
+  <noscript><div class="disc" style="background:#fee2e2;border-color:#fecaca;color:#991b1b">
+    This calculator needs JavaScript to compute. On iPhone, open this file in <b>Safari</b>
+    (tap the Share icon → “Open in Safari”, or save it to the Files app and tap it there) —
+    not the Mail/Messages quick preview, which doesn’t run interactive pages.</div></noscript>
+
+  <div class="card">
+    <div id="inputs"><label>Evolution</label>
+<select id="cb_Evolution"><option value="0">Acute</option><option value="1">Subacute</option><option value="2">Chronic</option></select>
+<label>WBC (same unit as your dataset)</label>
+<input id="cb_WBC" type="number" step="any" placeholder="enter value">
+<label>Subligamentous extension</label>
+<select id="mri_Subligamentous_extension"><option value="0">Absent</option><option value="1">&lt; 3 vertebrae</option><option value="2">≥ 3 vertebrae</option></select>
+<label>Soft-tissue pattern</label>
+<select id="mri_Soft_tissue_pattern"><option value="__ref__">Absent (reference)</option><option value="Ill-defined">Ill-defined</option><option value="Well-defined">Well-defined</option></select></div>
+
+    <label>Radiomic score <span class="opt">(optional — the 0–1 value from the radiomics pipeline)</span></label>
+    <input id="rad" type="number" step="0.01" min="0" max="1" placeholder="leave blank if unavailable">
+  </div>
+
+  <div class="card">
+    <div class="small" style="font-weight:600">Conventional (clinical + MRI-morphological)</div>
+    <div class="bar"><div class="needle" id="needle"></div></div>
+    <div class="row"><span>Pyogenic</span><span>Tuberculosis</span></div>
+    <div class="prob" id="prob">—</div>
+    <div class="lean" id="lean"></div>
+
+    <div class="combined" id="combinedBox">
+      <div class="small" style="font-weight:600;color:#7c3aed">Combined (clinical + MRI-morphological + radiomic score)</div>
+      <div class="prob" id="cprob" style="font-size:24px">—</div>
+      <div class="lean" id="clean"></div>
+    </div>
+
+    <div class="disc"><b>Research / exploratory tool.</b> Derived from a single-centre,
+      internally-validated model and not externally validated. For investigational use and
+      discussion only — not a substitute for clinical judgement, microbiology, or histology.</div>
+  </div>
+
+  <div class="foot" id="foot"></div>
+</div>
+
+<script>
+var P = {"n": 70, "auc": 0.948, "youden": 0.45821139357732155, "inputs": [{"name": "cb_Evolution", "label": "Evolution", "input": "select", "options": [["Acute", 0], ["Subacute", 1], ["Chronic", 2]]}, {"name": "cb_WBC", "label": "WBC (same unit as your dataset)", "input": "number"}, {"name": "mri_Subligamentous_extension", "label": "Subligamentous extension", "input": "select", "options": [["Absent", 0], ["< 3 vertebrae", 1], ["\u2265 3 vertebrae", 2]]}, {"name": "mri_Soft_tissue_pattern", "label": "Soft-tissue pattern", "input": "select", "kind": "onehot", "ref": "Absent", "cats": ["Ill-defined", "Well-defined"]}], "models": {"clinico": {"intercept": -1.4264457328348854, "terms": [{"name": "cb_Evolution", "kind": "std", "beta": 1.503242111356678, "mean": 1.0571428571428572, "sd": 0.60676458804558}, {"name": "cb_WBC", "kind": "std", "beta": -1.1131776698339093, "mean": 10728.285714285714, "sd": 3901.5238676440154}]}, "mri": {"intercept": -0.9418336537570451, "terms": [{"name": "mri_Subligamentous_extension", "kind": "std", "beta": 1.7290920128314695, "mean": 0.8285714285714286, "sd": 0.8614179103817907}, {"name": "mri_Soft_tissue_pattern", "kind": "onehot", "dummies": [{"cat": "Ill-defined", "beta": -1.6338481238939313}, {"cat": "Well-defined", "beta": 0.6920144701368856}]}]}}};
+
+// attach listeners to the (static) input fields; compute is hoisted
+(function(){
+  for (var i = 0; i < P.inputs.length; i++){
+    var f = P.inputs[i];
+    var el = document.getElementById(f.name);
+    if (el){ el.addEventListener(f.input === 'select' ? 'change' : 'input', compute); }
+  }
+  var radEl = document.getElementById('rad');
+  if (radEl){ radEl.addEventListener('input', compute); }
+  var foot = document.getElementById('foot');
+  if (foot){ foot.textContent = 'Fused model · n=' + P.n + ' \u00b7 Conventional LOOCV AUC ' + P.auc +
+             ' \u00b7 decision threshold (Youden) ' + P.youden.toFixed(2); }
+})();
+
+function logistic(z){ return 1/(1+Math.exp(-z)); }
+
+// one sub-model -> P(TB), or null if any of its fields are blank
+function submodel(mdl){
+  var z = mdl.intercept, ok = true, i, t, v, m, raw, zval;
+  for (i = 0; i < mdl.terms.length; i++){
+    t = mdl.terms[i];
+    if (t.kind === 'onehot'){
+      v = document.getElementById(t.name).value;
+      for (m = 0; m < t.dummies.length; m++){ if (v === t.dummies[m].cat){ z += t.dummies[m].beta; } }
+    } else {
+      raw = parseFloat(document.getElementById(t.name).value);
+      if (isNaN(raw)){ ok = false; continue; }
+      zval = (t.kind === 'std') ? ((raw - t.mean) / t.sd) : raw;   // standardize exactly as fitted
+      z += t.beta * zval;
+    }
+  }
+  return ok ? logistic(z) : null;
+}
+
+function compute(){
+  var pC = submodel(P.models.clinico);
+  var pM = submodel(P.models.mri);
+  var probEl = document.getElementById('prob');
+  var leanEl = document.getElementById('lean');
+  var needle = document.getElementById('needle');
+  var cb = document.getElementById('combinedBox');
+
+  if (pC === null || pM === null){
+    probEl.textContent = '\u2014';
+    leanEl.textContent = 'Fill all clinical fields';
+    needle.style.left = '50%';
+    cb.className = 'combined';
+    return;
+  }
+
+  var conv = (pC + pM) / 2;                                  // Conventional = equal-weight fusion
+  probEl.textContent = (conv*100).toFixed(1) + '%  P(TB)';
+  needle.style.left = (conv*100) + '%';
+  var above = conv >= P.youden;
+  leanEl.textContent = above ? 'Leans TUBERCULOUS (above threshold)' : 'Leans PYOGENIC (below threshold)';
+  leanEl.style.color = above ? 'var(--tb)' : 'var(--pyo)';
+
+  // combined with radiomic score (3-way equal-weight average, matching Phase 7 'Combined')
+  var rad = parseFloat(document.getElementById('rad').value);
+  if (!isNaN(rad) && rad >= 0 && rad <= 1){
+    var pc = (pC + pM + rad) / 3;
+    cb.className = 'combined show';
+    document.getElementById('cprob').textContent = (pc*100).toFixed(1) + '%  P(TB)';
+    var cl = document.getElementById('clean');
+    var ca = pc >= P.youden;
+    cl.textContent = ca ? 'Leans TUBERCULOUS' : 'Leans PYOGENIC';
+    cl.style.color = ca ? 'var(--tb)' : 'var(--pyo)';
+  } else {
+    cb.className = 'combined';
+  }
+}
+compute();
+</script>
+</body></html>
